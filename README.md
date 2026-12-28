@@ -56,7 +56,8 @@ A reproducible Python pipeline (GeoPandas, Rasterio, odc-stac, pystac-client, Pa
 ├── outputs/
 │   └── figures/        # ndvi_simple_timeseries.png, ndvi_ndwi_dual_timeseries.png, ndvi_peak_spatial_map.png
 └── README.md
+```
 
+## Author
 
-Author
 Eugênio Dias de Oliveira da Silva — Agronomist with experience in environmental licensing, rural extension, and geospatial analysis in Paraná, Brazil.
