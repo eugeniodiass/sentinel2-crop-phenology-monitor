@@ -1,0 +1,11 @@
+pystac-client
+planetary-computer
+odc-stac
+geopandas
+shapely
+rasterio
+numpy
+pandas
+scipy
+matplotlib
+jupyterlab
