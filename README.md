@@ -1,63 +1,68 @@
-# Sentinel-2 Crop Phenology Monitor: Maringá, Paraná, Brazil
+# NDVI and NDMI Crop Monitoring in Maringá, Brazil
 
-A reproducible Python pipeline (GeoPandas, Rasterio, odc-stac, pystac-client, Pandas, Matplotlib) that monitors crop phenology and canopy moisture across five agricultural parcels (P01–P05) in Maringá, Paraná, during the 2025/2026 agricultural season using cloud-hosted Sentinel-2 Level-2A imagery from Microsoft Planetary Computer.
+Sentinel-2 time series for five anonymized agricultural parcels (P01–P05), from October 2025 to August 2026, built with Python.
 
-> Scope Note: This pipeline tracks parcel-level vegetation vigor (NDVI) and canopy moisture (Gao NDWI) under strict SCL cloud masking. Reported time-series metrics reflect usable satellite observations (valid_pixel_fraction >= 0.70) and should be interpreted alongside local agronomic management records.
+**Stack:** GeoPandas, Rasterio, odc-stac, pystac-client, NumPy, pandas, SciPy and Matplotlib.
 
-## Key Results (Maringá Region — 2025/2026 Season)
+## Results
 
-- Parcels evaluated: 5 (P01–P05)
-- Validated net ellipsoidal area: 261.9965 ha (planar check in EPSG:31982: 261.8491 ha)
-- Sentinel-2 tiles & window: 22KCV and 22KDV (2025-10-01 to 2026-08-31, eo:cloud_cover < 35.0)
-- Peak coverage date (5/5 usable parcels): 2026-01-26
+![High-vigor periods per parcel](outputs/figures/ndvi_peaks.png)
 
-![Peak Crop NDVI Map](outputs/figures/ndvi_peak_spatial_map.png)
+- All five parcels show two vegetation cycles.
+- First cycle: maximum smoothed NDVI of 0.92–0.95, with high-vigor periods between late December and late February.
+- Second cycle: maximum of 0.89–0.92, with high-vigor periods between April and early July.
+- Parcels differ in timing. In the first cycle, P04 reaches its high-vigor period first and P02 last.
+- 281 of 545 parcel-date records passed the quality filter (109 acquisition dates).
+
+Crop types have not been verified in the field, so the cycles are not attributed to specific crops.
+
+![NDVI and NDMI time series](outputs/figures/ndvi_ndmi_dual_timeseries.png)
 
 ## Method
 
-1. Parcel Loading & CRS Validation: Loads data/raw/maringa_parcels.geojson, reprojects geometries to SIRGAS 2000 / UTM Zone 22S (EPSG:31982), and verifies geometry validity, non-nullness, and uniqueness of parcel_id (P01–P05).
-2. STAC Query & Filtering: Queries Microsoft Planetary Computer STAC (sentinel-2-l2a) across tiles 22KCV and 22KDV for 2025-10-01 to 2026-08-31, keeping scenes with eo:cloud_cover < 35.0.
-3. Daily Cube Loading & Radiometric Scaling: Loads B04, B08, B11, and SCL at 10 m resolution (groupby="solar_day") via odc.stac.load, applying OFFSET_DN = 1000.0 and SCALE_DN = 10000.0 while treating 0 as NaN.
-4. Quality Control & Usability Thresholding: Masks pixels using Scene Classification Layer (SCL) restricted to [4, 5], computes valid_pixel_fraction per parcel and date, and flags is_usable where valid_pixel_fraction >= MIN_VALID_FRAC (0.70).
-5. Indices, Peak Mapping & Export: Computes NDVI and Gao NDWI (mean and median per parcel), anchors the spatial peak map on 2026-01-26 (full 5/5 parcel coverage), and exports data/processed/parcel_phenology_timeseries_simple.csv along with three figures under outputs/figures/.
+1. Search Sentinel-2 L2A scenes on Microsoft Planetary Computer (tiles 22KCV and 22KDV, scene cloud cover below 80%).
+2. Apply the reflectance offset and keep vegetation and bare soil pixels (SCL classes 4 and 5).
+3. Apply a 20 m inner buffer to each parcel and keep dates with at least 70% valid pixels.
+4. Compute NDVI and NDMI (Gao's NDWI, stored as `ndwi` in the code). B11 is resampled from 20 m to 10 m with bilinear interpolation.
+5. For high-vigor periods, resample median NDVI to 5-day steps, interpolate, smooth (Savitzky-Golay) and select the stretch at or above 95% of each cycle maximum.
 
-![NDVI Time Series](outputs/figures/ndvi_simple_timeseries.png)
+The time series figure shows parcel means. The high-vigor analysis uses medians.
 
-![NDVI and NDWI Dual Series](outputs/figures/ndvi_ndwi_dual_timeseries.png)
+## Limitations
 
-## How to Run
+- Period start and end dates come from an interpolated 5-day series and are approximate.
+- The 95% threshold is a methodological choice, and period length is sensitive to it.
+- Gray areas mark more than 15 days without usable observations. `(*)` marks a period that includes such a gap.
+- Cloud or shadow residue may remain in some observations.
+- Results have not been validated with field data. Combine the indices with field scouting and management records before making agronomic decisions.
 
-1. Create a Python virtual environment (.venv) and install dependencies: pip install geopandas shapely rasterio affine pystac-client planetary-computer odc-stac numpy pandas matplotlib jupyter
-2. Prepare the input data locally:
-  - Place maringa_parcels.geojson inside data/raw/.
-3. Run the notebook:
-  - Open notebooks/01_ndvi_phenology_maringa.ipynb in Jupyter Notebook, JupyterLab, or VS Code and run all cells in order (01 to 05).
-4. Check generated outputs:
-  - Tabular phenology time series: data/processed/parcel_phenology_timeseries_simple.csv (date, parcel_id, area_ha, valid_pixel_fraction, is_usable, ndvi_mean, ndvi_median, ndwi_mean, ndwi_median)
-  - Peak spatial NDVI map (5/5 coverage on 2026-01-26): outputs/figures/ndvi_peak_spatial_map.png
-  - Parcel-level NDVI trajectory: outputs/figures/ndvi_simple_timeseries.png
-  - Dual NDVI & Gao NDWI trajectory: outputs/figures/ndvi_ndwi_dual_timeseries.png
-
-## Limitations & Responsible Use
-
-- Planar vs. ellipsoidal area: Planar area_ha_calc computed in EPSG:31982 (261.8491 ha) differs slightly from the validated net ellipsoidal reference (261.9965 ha).
-- Residual cloud-mask gaps: Full-extent spatial rasters can still display minor SCL-masked gaps outside parcel boundaries even on dates with full 5/5 parcel usability.
-- STAC & cloud-cover dependency: Usable observation frequency depends on Planetary Computer STAC indexing and the eo:cloud_cover < 35.0 filter across tiles 22KCV and 22KDV.
-- Remote sensing vs. field diagnosis: Vegetation and water indices capture canopy reflectance dynamics and should be combined with field scouting before agronomic decision-making.
-
-## Repository Structure
+## Repository structure
 
 ```text
-├── data/
-│   ├── raw/            # maringa_parcels.geojson (EPSG:31982 parcel boundaries)
-│   └── processed/      # parcel_phenology_timeseries_simple.csv
-├── notebooks/
-│   └── 01_ndvi_phenology_maringa.ipynb
-├── outputs/
-│   └── figures/        # ndvi_simple_timeseries.png, ndvi_ndwi_dual_timeseries.png, ndvi_peak_spatial_map.png
+├── notebooks/ndvi_phenology_maringa_en.ipynb
+├── outputs/figures/
+├── requirements.txt
 └── README.md
 ```
 
+## How to run
+
+Parcel boundaries are **not included**. The saved outputs in the notebook can be viewed without them.
+
+To run the analysis on your own areas, create `data/raw/maringa_parcels.geojson` with five polygons and a unique `parcel_id` field. The CRS, satellite tiles and dates are set for this study area, so adjust them for other locations.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+jupyter lab notebooks/ndvi_phenology_maringa_en.ipynb
+```
+
+## Data
+
+Contains modified Copernicus Sentinel data (2025–2026), accessed through Microsoft Planetary Computer.
+
 ## Author
 
-Eugênio Dias de Oliveira da Silva — Agronomist with experience in environmental licensing, rural extension, and geospatial analysis in Paraná, Brazil.
+**Eugênio Dias de Oliveira da Silva** – Agronomist with experience in environmental licensing, rural extension and geospatial analysis in Paraná, Brazil.
+[GitHub](https://github.com/eugeniodiass)
