@@ -1,6 +1,29 @@
+# Dados brutos e polígonos sensíveis (CAR / imóveis rurais)
+data/raw/
+*.geojson
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.gpkg
+*.tif
+*.tiff
+
+# Ambientes virtuais e caches Python
 .venv/
+venv/
 __pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Jupyter Notebook
 .ipynb_checkpoints/
-*.pyc
+
+# IDEs e sistema operacional
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
+data/processed/*.csv
